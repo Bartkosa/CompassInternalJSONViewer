@@ -172,18 +172,75 @@ The renderer is intentionally flexible and supports two modes: the **new content
 
 When `content` is a non-empty array, the renderer uses it as the main body. Each element is a block with:
 
-- **`type`**: `"text"` | `"math"` | `"bold"`
+- **`type`**: `"text"` | `"math"`
 - **`text`**: string to display
 
 Meaning of each type:
 
-- **`text`** – rendered as a paragraph; LaTeX inline in `$...$` is supported (e.g. `"Długość $100\\text{ m}$."`).
+- **`text`** – rendered as a paragraph. Supports inline LaTeX in `$...$`, *italic* with `*...*`, **bold** with `**...**`, and __underline__ with `__...__` (combinable, e.g. `**__bold and underlined__**`). Example: `"przystanek *Dworzec* do *Galeria*"`.
 - **`math`** – rendered as a block equation with KaTeX (e.g. `"(2,4 - 5\\frac{1}{3}) : (-2)"`).
-- **`bold`** – same as text but displayed in **bold**; inline math in `$...$` works as well.
 
 Blocks are rendered in order. After each block there is a line break and vertical spacing.
 
+Additional block types:
+
+- **`list`** – `{ type: "list", items: string[] }` – bullet list; each item supports `$...$` and formatting.
+- **`image`** – `{ type: "image", src: string }` – image (path resolved via `getImageUrl`).
+- **`expressions`** – `{ type: "expressions", expressions: Record<string, string> }` – key = value pairs.
+- **`options`** – `{ type: "options", options: ExerciseOption[] }` – answer options list.
+- **`subquestions`** – `{ type: "subquestions", items: ExerciseSubquestion[] }` – sub-questions (or true/false table when `answer_type` is `"true_false"`).
+- **`choice_reason_table`** – table with choices (e.g. A. Tak / B. Nie), a “because” label, and numbered reasons (see below).
+
 **Options** in the new structure use the same shape as below: `{ id: string; text?: string; latex?: string }`. The `text` field can contain LaTeX in `$...$` (e.g. `"$-1\\frac{8}{15}$"`), which is rendered with KaTeX.
+
+##### Choice–reason table (`choice_reason_table`)
+
+Use this when the task has two (or more) choices (e.g. “Tak” / “Nie”) and a shared “because” column with a numbered list of possible reasons. Storing it in JSON like this keeps the structure explicit and the renderer builds the table for you. **Rendering:** each choice (A, B, …) spans 2 rows; the “because” cell spans all rows; the reasons column has one numbered statement per row (extra rows are left empty).
+
+**JSON shape:**
+
+```json
+{
+  "type": "choice_reason_table",
+  "because_label": "ponieważ",
+  "choices": [
+    { "id": "A", "text": "Tak," },
+    { "id": "B", "text": "Nie," }
+  ],
+  "reasons": [
+    { "id": "1", "text": "suma obwodów figur F2 i F3 jest równa obwodowi kwadratu K." },
+    { "id": "2", "text": "suma pól figur F1, F2 i F3 jest równa 49 cm²." },
+    { "id": "3", "text": "suma długości dowolnych boków figur F1, F2 i F3 nie jest równa 7 cm." }
+  ]
+}
+```
+
+- **`because_label`** – text in the middle column (e.g. “ponieważ”); the cell spans all rows.
+- **`choices`** – array of `{ id: string, text: string }`. Columns 1–2: id (e.g. “A.”) and text (e.g. “Tak,”). `text` supports inline LaTeX in `$...$` and formatting.
+- **`reasons`** – array of `{ id: string, text: string }`, same structure as choices. Columns 4–5: id (e.g. “1.”) and text. If there are more reasons than choices, extra rows have empty choice cells; if more choices than reasons, extra rows have empty reason cells.
+
+**Example in a full `content` array:**
+
+```json
+{
+  "content": [
+    { "type": "text", "text": "Oceń prawdziwość zdania. Wskaż **Tak**, jeśli … lub **Nie**, jeśli …" },
+    {
+      "type": "choice_reason_table",
+      "because_label": "ponieważ",
+      "choices": [
+        { "id": "A", "text": "Tak," },
+        { "id": "B", "text": "Nie," }
+      ],
+      "reasons": [
+        { "id": "1", "text": "suma obwodów figur F2 i F3 jest równa obwodowi kwadratu K." },
+        { "id": "2", "text": "suma pól figur F1, F2 i F3 jest równa 49 cm²." },
+        { "id": "3", "text": "suma długości dowolnych boków figur F1, F2 i F3 nie jest równa 7 cm." }
+      ]
+    }
+  ]
+}
+```
 
 Example:
 
@@ -192,7 +249,7 @@ Example:
   "content": [
     { "type": "text", "text": "Dane jest wyrażenie" },
     { "type": "math", "text": "(2,4 - 5\\frac{1}{3}) : (-2)" },
-    { "type": "bold", "text": "Dokończ zdanie. Wybierz właściwą odpowiedź spośród podanych." },
+    { "type": "text", "text": "**Dokończ zdanie.** Wybierz właściwą odpowiedź spośród podanych." },
     { "type": "text", "text": "Wartość tego wyrażenia jest równa" }
   ],
   "options": [
@@ -263,7 +320,7 @@ It takes two props:
 
 Rendering behavior:
 
-- **If `content` array is present**: each block is rendered in order; after each block there is a line break and vertical spacing (`marginBottom`). Blocks with `type: "text"` or `type: "bold"` support inline LaTeX in `$...$`; `type: "math"` is rendered as a KaTeX block equation.
+- **If `content` array is present**: each block is rendered in order; after each block there is a line break and vertical spacing (`marginBottom`). `type: "text"` blocks support inline LaTeX in `$...$`, *italic* `*...*`, **bold** `**...**`, and __underline__ `__...__` (combinable); `type: "math"` is rendered as a KaTeX block equation.
 - **If `content` is missing or empty** (legacy): `lead`, `instruction`, `question`, `additional_text` support inline LaTeX in `$...$`; `lead_latex`, `expression_latex`, `question_latex` are rendered as KaTeX blocks.
 - `image` → mapped through `getImageUrl` and rendered as a styled `<img>`
 - `expressions` → list of `key = value` pairs (legacy only)

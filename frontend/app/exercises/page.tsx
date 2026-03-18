@@ -1,18 +1,38 @@
 import Link from "next/link";
-import { getExercises } from "../../lib/api";
-import type { ExerciseListItem } from "../../types/exercise";
+import { getExamSources, getExercises } from "../../lib/api";
+import type { ExamSource, ExerciseListItem } from "../../types/exercise";
+import { ExercisesFilter } from "./ExercisesFilter";
 
 export const dynamic = "force-dynamic";
 
-export default async function ExercisesPage() {
+type PageProps = {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+};
+
+export default async function ExercisesPage({ searchParams }: PageProps) {
+  const params = await searchParams;
+  const sourceIdParam = params.source_id;
+  const sourceId =
+    sourceIdParam === undefined || sourceIdParam === ""
+      ? undefined
+      : Number(Array.isArray(sourceIdParam) ? sourceIdParam[0] : sourceIdParam);
+
   let exercises: ExerciseListItem[] = [];
+  let examSources: ExamSource[] = [];
   let error: string | null = null;
 
   try {
-    exercises = await getExercises(100, 0);
+    [exercises, examSources] = await Promise.all([
+      getExercises(100, 0, Number.isNaN(sourceId) ? undefined : sourceId),
+      getExamSources(),
+    ]);
   } catch (e) {
     error = e instanceof Error ? e.message : "Failed to load exercises.";
   }
+
+  const sourceLabelById = new Map<number, string>(
+    examSources.map((s) => [s.source_id, s.year_session]),
+  );
 
   return (
     <div className="stack">
@@ -22,6 +42,10 @@ export default async function ExercisesPage() {
           List of exercises fetched from the FastAPI backend. Click an item to see its JSON
           and rendered preview.
         </p>
+        <ExercisesFilter
+          sources={examSources}
+          currentSourceId={sourceId}
+        />
       </div>
 
       <div className="card">
@@ -35,6 +59,7 @@ export default async function ExercisesPage() {
               <thead>
                 <tr>
                   <th>ID</th>
+                  <th>Source (exam)</th>
                   <th>CKE Task #</th>
                   <th>Task type</th>
                   <th>Answer type</th>
@@ -46,6 +71,7 @@ export default async function ExercisesPage() {
                 {exercises.map((ex) => (
                   <tr key={ex.id}>
                     <td>{ex.id}</td>
+                    <td>{ex.source_id != null ? sourceLabelById.get(ex.source_id) ?? ex.source_id : "—"}</td>
                     <td>{ex.cke_task_number ?? "—"}</td>
                     <td>{ex.task_type ?? "—"}</td>
                     <td>{ex.answer_type ?? "—"}</td>

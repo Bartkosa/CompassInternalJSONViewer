@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getExerciseById } from "../../../lib/api";
-import type { ExerciseDetail } from "../../../types/exercise";
-import { ExerciseRenderer } from "../../../components/ExerciseRenderer";
+import { getExerciseById, getExerciseNeighbors, getExerciseSkills } from "../../../lib/api";
+import type { ExerciseDetail, ExerciseSkillInfo } from "../../../types/exercise";
+import { ExerciseDetailEditor } from "../../../components/ExerciseDetailEditor";
 
 interface ExerciseDetailPageProps {
   params: { id: string };
@@ -17,9 +17,21 @@ export default async function ExerciseDetailPage({ params }: ExerciseDetailPageP
   }
 
   let exercise: ExerciseDetail | null = null;
+  let neighbors: { prev_id: number | null; next_id: number | null } = {
+    prev_id: null,
+    next_id: null,
+  };
+  let skills: ExerciseSkillInfo[] = [];
 
   try {
-    exercise = await getExerciseById(numericId);
+    const [exerciseRes, neighborsRes, skillsRes] = await Promise.all([
+      getExerciseById(numericId),
+      getExerciseNeighbors(numericId),
+      getExerciseSkills(numericId),
+    ]);
+    exercise = exerciseRes;
+    neighbors = neighborsRes;
+    skills = skillsRes;
   } catch {
     notFound();
   }
@@ -31,15 +43,30 @@ export default async function ExerciseDetailPage({ params }: ExerciseDetailPageP
   return (
     <div className="stack">
       <div className="card">
-        <div style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap" }}>
           <div>
             <h1 className="card-title">Exercise {exercise.id}</h1>
-            <p className="muted">
-              Preview of a single exercise with the rendered view above and the raw JSON
-              below for inspection.
-            </p>
+
           </div>
-          <div>
+          <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
+            {neighbors.prev_id != null ? (
+              <Link href={`/exercises/${neighbors.prev_id}`} className="button-link">
+                ← Previous
+              </Link>
+            ) : (
+              <span className="button-link" style={{ opacity: 0.5, pointerEvents: "none", cursor: "default" }}>
+                ← Previous
+              </span>
+            )}
+            {neighbors.next_id != null ? (
+              <Link href={`/exercises/${neighbors.next_id}`} className="button-link">
+                Next →
+              </Link>
+            ) : (
+              <span className="button-link" style={{ opacity: 0.5, pointerEvents: "none", cursor: "default" }}>
+                Next →
+              </span>
+            )}
             <Link href="/exercises" className="button-link">
               Back to list
             </Link>
@@ -77,21 +104,13 @@ export default async function ExerciseDetailPage({ params }: ExerciseDetailPageP
         </div>
       </div>
 
-      <div className="card">
-        <div className="section-title">Rendered preview</div>
-        <ExerciseRenderer
-          content={exercise.content_json}
-          correctAnswer={exercise.correct_answer}
-          answerType={exercise.answer_type}
-        />
-      </div>
-
-      <div className="card">
-        <div className="section-title">Raw content_json</div>
-        <pre className="preformatted">
-          {JSON.stringify(exercise.content_json, null, 2)}
-        </pre>
-      </div>
+      <ExerciseDetailEditor
+        exerciseId={exercise.id}
+        initialContent={exercise.content_json}
+        correctAnswer={exercise.correct_answer}
+        answerType={exercise.answer_type}
+        skills={skills}
+      />
     </div>
   );
 }
